@@ -1,6 +1,7 @@
+from collections import Counter
+
 from rdkit import Chem
 import numpy
-import copy
 
 
 def getEntropy(Probability):
@@ -17,6 +18,34 @@ def getEntropy(Probability):
     return res
 
 
+def _path_signatures(atomic_nums, paths):
+    """Sorted atomic-number signatures used by Basak IC of order >= 1."""
+    starts = {}
+    ends = {}
+    for index in paths:
+        starts.setdefault(index[0], []).append(index)
+        ends.setdefault(index[-1], []).append(index)
+
+    signatures = []
+    for i in range(len(atomic_nums)):
+        temp = [atomic_nums[i]]
+        for index in starts.get(i, ()):
+            temp.extend(atomic_nums[kk] for kk in index[1:])
+        for index in ends.get(i, ()):
+            reversed_index = list(index)
+            reversed_index.reverse()
+            temp.extend(atomic_nums[kk] for kk in reversed_index[1:])
+        temp.sort()
+        signatures.append(tuple(temp))
+    return signatures
+
+
+def _ic_from_counts(counts):
+    if not counts:
+        return 0.0
+    return getEntropy(numpy.array(list(counts), float) / sum(counts))
+
+
 def getICn(mol, NumPath=1):
     """
     #################################################################
@@ -24,48 +53,11 @@ def getICn(mol, NumPath=1):
     #################################################################
     """
     Hmol = Chem.AddHs(mol)
-    nAtoms = Hmol.GetNumAtoms()
-    TotalPath = Chem.FindAllPathsOfLengthN(Hmol, NumPath, useBonds=0, useHs=1)
-    if len(TotalPath) == 0:
-        BasakIC = 0.0
-    else:
-        IC = {}
-        for i in range(nAtoms):
-            temp = []
-            at = Hmol.GetAtomWithIdx(i)
-            temp.append(at.GetAtomicNum())
-            for index in TotalPath:
-                if i == index[0]:
-                    temp = temp + [Hmol.GetAtomWithIdx(kk).GetAtomicNum() for kk in index[1:]]
-                if i == index[-1]:
-                    cds = list(index)
-                    cds.reverse()
-                    temp = temp + [Hmol.GetAtomWithIdx(kk).GetAtomicNum() for kk in cds[1:]]
-
-            IC[str(i)] = temp
-        cds = []
-        for value in IC.values():
-            value.sort()
-            cds.append(value)
-        kkk = list(range(len(cds)))
-        aaa = copy.deepcopy(kkk)
-        res = []
-        for i in aaa:
-            if i in kkk:
-                jishu = 0.0
-                kong = []
-                temp1 = cds[i]
-                for j in aaa:
-                    if cds[j] == temp1:
-                        jishu = jishu + 1
-                        kong.append(j)
-                for ks in kong:
-                    kkk.remove(ks)
-                res.append(jishu)
-
-        BasakIC = getEntropy(numpy.array(res, float) / sum(res))
-
-    return BasakIC
+    atomic_nums = [atom.GetAtomicNum() for atom in Hmol.GetAtoms()]
+    paths = Chem.FindAllPathsOfLengthN(Hmol, NumPath, useBonds=0, useHs=1)
+    if len(paths) == 0:
+        return 0.0
+    return _ic_from_counts(Counter(_path_signatures(atomic_nums, paths)).values())
 
 
 def getSICn(mol, n):
@@ -240,15 +232,53 @@ _basak={'CIC0':getCIC0,
         'IC6':getIC6
     }
 
+def _ic0_from_atomic_nums(atomic_nums):
+    n_atoms = len(atomic_nums)
+    if n_atoms == 0:
+        return 0.0
+    unique = numpy.unique(atomic_nums)
+    counts = numpy.zeros(len(unique), float)
+    for i in range(len(unique)):
+        counts[i] = atomic_nums.count(unique[i])
+    return getEntropy(counts / n_atoms)
+
+
 def Getbasak(mol):
     """
     #################################################################
     Get the dictionary of basak descriptors for given moelcule mol
     #################################################################
     """
-    dresult={}
+    Hmol = Chem.AddHs(mol)
+    atomic_nums = [atom.GetAtomicNum() for atom in Hmol.GetAtoms()]
+    n_atoms = len(atomic_nums)
+    logn = numpy.log2(n_atoms) if n_atoms > 1 else None
+
+    def structural(ic):
+        if n_atoms <= 1:
+            return 0.0, 0.0
+        return ic / logn, logn - ic
+
+    values = {}
+    ic0 = _ic0_from_atomic_nums(atomic_nums)
+    sic0, cic0 = structural(ic0)
+    values["IC0"] = ic0
+    values["SIC0"] = sic0
+    values["CIC0"] = cic0
+    for order, length in enumerate(range(2, 8), start=1):
+        paths = Chem.FindAllPathsOfLengthN(Hmol, length, useBonds=0, useHs=1)
+        if len(paths) == 0:
+            ic = 0.0
+        else:
+            ic = _ic_from_counts(Counter(_path_signatures(atomic_nums, paths)).values())
+        sic, cic = structural(ic)
+        values["IC%d" % order] = ic
+        values["SIC%d" % order] = sic
+        values["CIC%d" % order] = cic
+
+    dresult = {}
     for DesLabel in _basak.keys():
-        dresult[DesLabel]=round(_basak[DesLabel](mol),6)
+        dresult[DesLabel] = round(values[DesLabel], 6)
     return dresult
 
 

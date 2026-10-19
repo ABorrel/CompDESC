@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=61", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "CompDesc"
+version = "2.0.0"
+description = "Compute 1D, 2D, and 3D molecular descriptors from a SMILES string"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { file = "LICENCE" }
+authors = [
+    { name = "Alexandre Borrel", email = "a.borrel@gmail.com" },
+]
+dependencies = [
+    "rdkit",
+    "numpy",
+    "scipy",
+]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.urls]
+Homepage = "https://github.com/ABorrel/CompDESC"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["CompDesc*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

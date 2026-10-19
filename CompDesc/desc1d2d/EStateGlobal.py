@@ -239,22 +239,24 @@ def GetEState(mol):
     dfingerEState = getCfragSEStatefrag(mol)
     dresult.update(dfingerEState["Cfrag"])
     dresult.update(dfingerEState["SEStatefrag"])
-    # by atom
-    dresult["MaxEStateIndex"] = getMaxEStateIndex(mol)
-    dresult["MinEStateIndex"] = getMinEStateIndex(mol)
-    dresult["MaxAbsEStateIndex"] = getMaxAbsEStateIndex(mol)
-    dresult["MinAbsEStateIndex"] = getMinAbsEStateIndex(mol)
-    # VSA
-    dresult["EStateVSA1"] = getEStateVSA1(mol)
-    dresult["EStateVSA2"] = getEStateVSA2(mol)
-    dresult["EStateVSA3"] = getEStateVSA3(mol)
-    dresult["EStateVSA4"] = getEStateVSA4(mol)
-    dresult["EStateVSA5"] = getEStateVSA5(mol)
-    dresult["EStateVSA6"] = getEStateVSA6(mol)
-    dresult["EStateVSA7"] = getEStateVSA7(mol)
-    dresult["EStateVSA8"] = getEStateVSA8(mol)
-    dresult["EStateVSA9"] = getEStateVSA9(mol)
-    dresult["EStateVSA10"] = getEStateVSA10(mol)
+    # by atom. One index vector feeds the four reductions.
+    indices = EState.EStateIndices(mol, force=1)
+    dresult["MaxEStateIndex"] = max(indices)
+    dresult["MinEStateIndex"] = min(indices)
+    dresult["MaxAbsEStateIndex"] = max(abs(x) for x in indices)
+    dresult["MinAbsEStateIndex"] = min(abs(x) for x in indices)
+    # VSA bins 1-10 are the first ten entries of one EState_VSA_ call.
+    vsa = EState_VSA.EState_VSA_(mol, force=False)
+    dresult["EStateVSA1"] = vsa[0]
+    dresult["EStateVSA2"] = vsa[1]
+    dresult["EStateVSA3"] = vsa[2]
+    dresult["EStateVSA4"] = vsa[3]
+    dresult["EStateVSA5"] = vsa[4]
+    dresult["EStateVSA6"] = vsa[5]
+    dresult["EStateVSA7"] = vsa[6]
+    dresult["EStateVSA8"] = vsa[7]
+    dresult["EStateVSA9"] = vsa[8]
+    dresult["EStateVSA10"] = vsa[9]
     return dresult
 
 #from rdkit import Chem

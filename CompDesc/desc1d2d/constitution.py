@@ -271,8 +271,30 @@ _constitutional={"nH": getnH,
 
 
 def GetConstitutional(mol):
+    element_counts = {}
+    halogen = 0.0
+    for atom in mol.GetAtoms():
+        atomic_number = atom.GetAtomicNum()
+        element_counts[atomic_number] = element_counts.get(atomic_number, 0.0) + 1.0
+        if atomic_number in (9, 17, 35, 53, 85, 117):
+            halogen += 1.0
+    counted = {
+        "HalCount": halogen,
+        "Fcount": element_counts.get(9, 0.0),
+        "ClCount": element_counts.get(17, 0.0),
+        "BrCount": element_counts.get(35, 0.0),
+        "ICount": element_counts.get(53, 0.0),
+        "CCount": element_counts.get(6, 0.0),
+        "PCount": element_counts.get(15, 0.0),
+        "SCount": element_counts.get(16, 0.0),
+        "OCount": element_counts.get(8, 0.0),
+        "NCount": element_counts.get(7, 0.0),
+    }
     dresult={}
     for DesLabel in _constitutional.keys():
-        dresult[DesLabel] = round(_constitutional[DesLabel](mol),6)
+        if DesLabel in counted:
+            dresult[DesLabel] = round(counted[DesLabel], 6)
+        else:
+            dresult[DesLabel] = round(_constitutional[DesLabel](mol),6)
     return dresult
 

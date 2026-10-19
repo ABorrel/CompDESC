@@ -1,2 +1,3 @@
 from .CompDesc import CompDesc
-from .functionToolbox import *
+
+__all__ = ["CompDesc"]

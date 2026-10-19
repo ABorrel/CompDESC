@@ -436,11 +436,63 @@ _geo3D = {"W3DH": getW3DH,
 
 
 
+def _geometry_from_coords(coords):
+    """Descriptors that previously rebuilt the same geometric distance matrix."""
+    all_xyz = []
+    heavy_xyz = []
+    masses = []
+    for atom in coords:
+        xyz = [float(atom[0]), float(atom[1]), float(atom[2])]
+        all_xyz.append(xyz)
+        masses.append(get_atomicMass(atom[3]))
+        if atom[3] != 'H':
+            heavy_xyz.append(xyz)
+    dist_all = GetGementricalDistanceMatrix(all_xyz)
+    dist_heavy = GetGementricalDistanceMatrix(heavy_xyz)
+    n_atom = len(all_xyz)
+
+    eccentricity = np.amax(dist_all, axis=0)
+    diameter = max(eccentricity)
+    radius = min(eccentricity)
+
+    grav = 0.0
+    harary = 0.0
+    for i in range(n_atom - 1):
+        for j in range(i + 1, n_atom):
+            dis = dist_all[i, j]
+            den = np.power(dis, 2)
+            if den != 0.0:
+                grav = grav + masses[i] * masses[j] / np.power(dis, 2)
+            if dis == 0:
+                harary = harary + 0.0
+            else:
+                harary = harary + 1. / dis
+    _u, singular, _vt = scipy.linalg.svd(dist_all)
+
+    mass_coords = [[masses[i], all_xyz[i]] for i in range(n_atom)]
+    mass_center = _GetMassCenter(mass_coords)
+    span = float(max(GetAtomDistance(all_xyz[i], mass_center) for i in range(n_atom)))
+
+    return {
+        "W3DH": np.sum(dist_all) / 2.0,
+        "W3D": np.sum(dist_heavy) / 2.0,
+        "Petitj3D": diameter / radius - 1.0,
+        "GeDi": diameter,
+        "grav": float(grav) / 100.0,
+        "Harary3D": harary,
+        "AGDD": sum(sum(dist_all)) / n_atom,
+        "SEig": sum(abs(singular)),
+        "SPAN": span,
+        "ASPAN": math.pow(span / n_atom, 0.5),
+    }
+
+
 def GetGeo3D(coords, mol3D):
     dresult = {}
+    from_coords = _geometry_from_coords(coords)
     for DesLabel in _geo3D.keys():
-        if DesLabel == "W3DH" or DesLabel == "W3D" or DesLabel == "Petitj3D" or DesLabel == "GeDi" or DesLabel == "grav" or DesLabel == "Harary3D" or DesLabel == "AGDD" or DesLabel == "SEig" or DesLabel == "SPAN" or DesLabel == "ASPAN":
-            val = _geo3D[DesLabel](coords)
+        if DesLabel in from_coords:
+            val = from_coords[DesLabel]
         else:
             val = _geo3D[DesLabel](mol3D)
 

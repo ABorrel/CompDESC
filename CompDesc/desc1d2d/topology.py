@@ -5,6 +5,35 @@ import scipy
 
 periodicTable = rdchem.GetPeriodicTable()
 
+# Active only while GetTopology is running. Lets Wiener/log companions and
+# the distance-matrix descriptors share one matrix and one result.
+_ctx = None
+
+
+def _distance(mol):
+    if _ctx is None:
+        return Chem.GetDistanceMatrix(mol)
+    if _ctx["dist"] is None:
+        _ctx["dist"] = Chem.GetDistanceMatrix(mol)
+    return _ctx["dist"]
+
+
+def _adjacency(mol):
+    if _ctx is None:
+        return Chem.GetAdjacencyMatrix(mol)
+    if _ctx["adj"] is None:
+        _ctx["adj"] = Chem.GetAdjacencyMatrix(mol)
+    return _ctx["adj"]
+
+
+def _memo(name, calc):
+    if _ctx is None:
+        return calc()
+    memo = _ctx["memo"]
+    if name not in memo:
+        memo[name] = calc()
+    return memo[name]
+
 ################################################################
 
 def GetPrincipleQuantumNumber(atNum):
@@ -32,7 +61,7 @@ def GetPrincipleQuantumNumber(atNum):
 
 
 def getWeiner(mol):
-    return 1.0/2*sum(sum(Chem.GetDistanceMatrix(mol)))
+    return _memo("Weiner", lambda: 1.0/2*sum(sum(_distance(mol))))
 
 
 def getMWeiner(mol):
@@ -52,7 +81,11 @@ def getTigdi(mol):
     ---->Tigdi(log value)
     #################################################################
     """
-    Distance= Chem.GetDistanceMatrix(mol)
+    return _memo("Tigdi", lambda: _tigdi(mol))
+
+
+def _tigdi(mol):
+    Distance= _distance(mol)
     n = int(Distance.max())
     res = 0.0
     for i in range(n):
@@ -78,7 +111,7 @@ def getLogTigdi(mol):
 def getXu(mol):
     nAT = mol.GetNumAtoms()
     deltas = [x.GetDegree() for x in mol.GetAtoms()]
-    Distance = Chem.GetDistanceMatrix(mol)
+    Distance = _distance(mol)
     sigma = numpy.sum(Distance,axis=1)
     temp1 = 0.0
     temp2 = 0.0
@@ -90,9 +123,13 @@ def getXu(mol):
 
 
 def getGMTI(mol):
+    return _memo("GMTI", lambda: _gmti(mol))
+
+
+def _gmti(mol):
     nAT = mol.GetNumAtoms()
     deltas = [x.GetDegree() for x in mol.GetAtoms()]
-    Distance = Chem.GetDistanceMatrix(mol)
+    Distance = _distance(mol)
     res=0.0
     for i in range(nAT):
         for j in range(i+1,nAT):
@@ -107,7 +144,7 @@ def getLogGMTI(mol):
         return 0.0
     
 def getPol(mol):
-    Distance= Chem.GetDistanceMatrix(mol)
+    Distance= _distance(mol)
     res = 1.0/2*sum(sum(Distance==3))
     return res
 
@@ -130,7 +167,7 @@ def getDZ(mol):
     return res
 
 def getIpc(mol):
-    return Descriptors.Ipc(mol)
+    return _memo("Ipc", lambda: Descriptors.Ipc(mol))
 
 def getLogIpc(mol):
     ipc = getIpc(mol)
@@ -140,7 +177,7 @@ def getLogIpc(mol):
         return 0.0
 
 def getBertzCT(mol):
-    return Descriptors.BertzCT(mol)
+    return _memo("BertzCT", lambda: Descriptors.BertzCT(mol))
 
 def getLogBertzCT(mol):
     B = getBertzCT(mol)
@@ -150,13 +187,17 @@ def getLogBertzCT(mol):
         return 0.0
 
 def getThara(mol):
-    Distance = numpy.array(Chem.GetDistanceMatrix(mol),'d')
+    Distance = numpy.array(_distance(mol),'d')
     return 1.0/2*(sum(1.0/Distance[Distance!=0]))
         
     
 def getTsch(mol):
-    Distance=numpy.array(Chem.GetDistanceMatrix(mol),'d')
-    Adjacent=numpy.array(Chem.GetAdjacencyMatrix(mol),'d')
+    return _memo("Tsch", lambda: _tsch(mol))
+
+
+def _tsch(mol):
+    Distance=numpy.array(_distance(mol),'d')
+    Adjacent=numpy.array(_adjacency(mol),'d')
     VertexDegree=sum(Adjacent)
     return sum(numpy.dot((Distance+Adjacent),VertexDegree))
 
@@ -172,6 +213,10 @@ def getZM1(mol):
     """
     based on the atom degree
     """
+    return _memo("ZM1", lambda: _zm1(mol))
+
+
+def _zm1(mol):
     deltas=[x.GetDegree() for x in mol.GetAtoms()]
     return sum(numpy.array(deltas)**2)
 
@@ -211,12 +256,11 @@ def getPlatt(mol):
 
 
 def getdiameterPJ(mol):
-    Distance = Chem.GetDistanceMatrix(mol)
-    return Distance.max()
+    return _memo("diameterPJ", lambda: _distance(mol).max())
 
 
 def getradiusPJ(mol):
-    Distance = Chem.GetDistanceMatrix(mol)
+    Distance = _distance(mol)
     temp = []
     for i in Distance:
         temp.append(max(i))
@@ -339,9 +383,14 @@ _topology={"Weiner": getWeiner,
 
 
 def GetTopology(mol):
-    dresult={}
-    for DesLabel in _topology.keys():
-        dresult[DesLabel] = round(_topology[DesLabel](mol), 6)
-    return dresult
+    global _ctx
+    _ctx = {"memo": {}, "dist": None, "adj": None}
+    try:
+        dresult={}
+        for DesLabel in _topology.keys():
+            dresult[DesLabel] = round(_topology[DesLabel](mol), 6)
+        return dresult
+    finally:
+        _ctx = None
 
 

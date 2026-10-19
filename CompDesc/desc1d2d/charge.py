@@ -6,6 +6,18 @@ import numpy
 import math
 iter_step=12
 
+# Set by GetCharge so every charge descriptor reads one Gasteiger assignment.
+_charge_mol = None
+_charge_id = None
+
+
+def _gasteiger_mol(mol):
+    if _charge_mol is not None and _charge_id == id(mol):
+        return _charge_mol
+    hydrogenated = Chem.AddHs(mol)
+    GMCharge.ComputeGasteigerCharges(hydrogenated, iter_step)
+    return hydrogenated
+
 
 def getElementAtomCharges(mol, AtomicNum):
     """
@@ -13,8 +25,7 @@ def getElementAtomCharges(mol, AtomicNum):
     Most positive charge on atom with atomic number equal to n
     #################################################################
     """
-    Hmol = Chem.AddHs(mol)
-    GMCharge.ComputeGasteigerCharges(Hmol, iter_step)
+    Hmol = _gasteiger_mol(mol)
     lcharge = []
     for atom in Hmol.GetAtoms():
         if atom.GetAtomicNum() == AtomicNum:
@@ -199,8 +210,7 @@ def getLDI(mol):
     Calculation of local dipole index (D)
     #################################################################
     """
-    Hmol = Chem.AddHs(mol)
-    GMCharge.ComputeGasteigerCharges(Hmol, iter_step)
+    Hmol = _gasteiger_mol(mol)
     res=[]
     for atom in Hmol.GetAtoms():
         charge = float(atom.GetProp('_GasteigerCharge'))
@@ -279,8 +289,17 @@ _charge={'SPP':getSPP,
 
 
 def GetCharge(mol):
-    result={}
-    for DesLabel in _charge.keys():
-        result[DesLabel] =_charge[DesLabel](mol)
-    return result
+    global _charge_mol, _charge_id
+    hydrogenated = Chem.AddHs(mol)
+    GMCharge.ComputeGasteigerCharges(hydrogenated, iter_step)
+    _charge_mol = hydrogenated
+    _charge_id = id(mol)
+    try:
+        result={}
+        for DesLabel in _charge.keys():
+            result[DesLabel] =_charge[DesLabel](mol)
+        return result
+    finally:
+        _charge_mol = None
+        _charge_id = None
 

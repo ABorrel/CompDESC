@@ -1,10 +1,17 @@
 from rdkit.Chem import rdMolDescriptors
 import math
 
-def getMORSE(mol3D):
+def calcMorseVector(mol3D):
+    try:
+        return list(rdMolDescriptors.CalcMORSE(mol3D))
+    except Exception:
+        return []
+
+
+def getMORSE(mol3D, lmorse=None):
     dout = {}
-    try: lmorse = rdMolDescriptors.CalcMORSE(mol3D)
-    except: lmorse = []
+    if lmorse is None:
+        lmorse = calcMorseVector(mol3D)
 
     if lmorse != []:
         for i in range(1, len(lmorse) + 1):
@@ -27,5 +34,5 @@ for desc in ldesc:
     _morse3D[desc] = getMORSE
 
 
-def GetMorse3D(mol3D):
-    return getMORSE(mol3D)
+def GetMorse3D(mol3D, lmorse=None):
+    return getMORSE(mol3D, lmorse)

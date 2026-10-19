@@ -4,6 +4,27 @@ from .AtomProperty import GetRelativeAtomicProperty
 import numpy
 
 
+def _property_vector(mol, propertylabel):
+    return [GetRelativeAtomicProperty(atom.GetSymbol(), propertylabel) for atom in mol.GetAtoms()]
+
+
+def _moreau_lags(mol, propertylabel, prefix, distance=None):
+    """Moreau-Broto lags 1-8. Pair products are added in atom-index order."""
+    n_atom = mol.GetNumAtoms()
+    if distance is None:
+        distance = Chem.GetDistanceMatrix(mol)
+    props = _property_vector(mol, propertylabel)
+    accumulated = [0.0] * 9
+    for i in range(n_atom):
+        pi = props[i]
+        for j in range(n_atom):
+            lag = distance[i, j]
+            ilag = int(lag)
+            if 1 <= ilag <= 8 and lag == ilag:
+                accumulated[ilag] = accumulated[ilag] + pi * props[j]
+    return {prefix + str(lag): round(numpy.log(accumulated[lag] / 2 + 1), 6) for lag in range(1, 9)}
+
+
 def getMBautocorelation(mol, lag=1, propertylabel='m'):
     """
     #################################################################
@@ -11,22 +32,8 @@ def getMBautocorelation(mol, lag=1, propertylabel='m'):
     different properties (mass, volume, electro, polarizability).
     #################################################################
     """
-
-    Natom = mol.GetNumAtoms()
-    GetDistanceMatrix = Chem.GetDistanceMatrix(mol)
-    res=0.0
-    for i in range(Natom):
-        for j in range(Natom):  
-            if GetDistanceMatrix[i,j] == lag:
-                atom1=mol.GetAtomWithIdx(i)
-                atom2=mol.GetAtomWithIdx(j)
-                temp1=GetRelativeAtomicProperty(element=atom1.GetSymbol(),propertyname=propertylabel)
-                temp2=GetRelativeAtomicProperty(element=atom2.GetSymbol(),propertyname=propertylabel)
-                res=res+temp1*temp2
-            else:
-                res=res+0.0
-                
-    return round(numpy.log(res/2+1),6)
+    values = _moreau_lags(mol, propertylabel, "lag")
+    return values["lag" + str(lag)]
 
 ###############
 
@@ -37,10 +44,7 @@ def getMBAm(mol):
     carbon-scaled atomic mass.
     #################################################################
     """
-    res={}
-    for i in range(8):
-        res['MBAm'+str(i+1)]=getMBautocorelation(mol,lag=i+1,propertylabel='m')
-    return res
+    return _moreau_lags(mol, 'm', 'MBAm')
 
 
 def getMBAv(mol):
@@ -50,10 +54,7 @@ def getMBAv(mol):
     carbon-scaled atomic van der Waals volume.
     #################################################################
     """
-    res={}
-    for i in range(8):
-        res['MBAv'+str(i+1)]=getMBautocorelation(mol,lag=i+1,propertylabel='V')
-    return res
+    return _moreau_lags(mol, 'V', 'MBAv')
 
 def getMBAe(mol):
     """
@@ -62,10 +63,7 @@ def getMBAe(mol):
     carbon-scaled atomic Sanderson electronegativity.
     #################################################################
     """
-    res={}
-    for i in range(8):
-        res['MBAe'+str(i+1)]=getMBautocorelation(mol, lag=i+1, propertylabel='En')
-    return res
+    return _moreau_lags(mol, 'En', 'MBAe')
 
 def getMBAp(mol):
     """
@@ -74,10 +72,7 @@ def getMBAp(mol):
     carbon-scaled atomic polarizability.
     #################################################################
     """
-    res={}
-    for i in range(8):
-        res['MBAp'+str(i+1)]=getMBautocorelation(mol,lag=i+1,propertylabel='alapha')
-    return res
+    return _moreau_lags(mol, 'alapha', 'MBAp')
 
 
 _MBA = {"MBAm1":getMBAm,
@@ -115,9 +110,10 @@ _MBA = {"MBAm1":getMBAm,
 
 
 def GetMBA(mol):
+    distance = Chem.GetDistanceMatrix(mol)
     dres={}
-    dres.update(getMBAm(mol))
-    dres.update(getMBAv(mol))
-    dres.update(getMBAe(mol))
-    dres.update(getMBAp(mol))
+    dres.update(_moreau_lags(mol, 'm', 'MBAm', distance))
+    dres.update(_moreau_lags(mol, 'V', 'MBAv', distance))
+    dres.update(_moreau_lags(mol, 'En', 'MBAe', distance))
+    dres.update(_moreau_lags(mol, 'alapha', 'MBAp', distance))
     return dres

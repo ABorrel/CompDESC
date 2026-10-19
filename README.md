@@ -1,20 +1,48 @@
-# Molecular Descriptors
-Project built to harmonize Molecular Descriptor computation using Python3.9
+# CompDesc
 
-> Published version 1.0 on 11/21/2022
-> Current version 1.05 - worked with python 3.12
+CompDesc computes 1D, 2D, and 3D molecular descriptors from a SMILES string. Version 2.0.0 is one installable package. Descriptor names, prepared SMILES, and the descriptor tables are unchanged from 1.x.
 
-## Dependencies - see note for the latest version tested
-Development in python3.9.3
-- RDKit (2022.03.4): http://rdkit.org/docs/index.html
-- Open Babel 3.0.0 (March 2020): (http://openbabel.org/wiki/Main_Page) (sudo apt install openbabel) 
-(additional some function will not work in case of no install)
-- OPERA2.7_CL (https://github.com/kmansouri/OPERA/releases), fix the minor error in the install folder add a "/" at the path beginning
-- command line to install OPERA: $sudo ./OPERA2.6_XXX_mcr.install -mode silent -agreeToLicense yes
-- OPERA will install PADEL/CDK in the same folder
+## Install
 
-## installtion with pip
-$pip install -i https://test.pypi.org/simple/ CompDesc
+```bash
+pip install .
+```
 
+Tested with Python 3.12.4, RDKit 2024.3.5, NumPy 2.1.0, and SciPy 1.14.1. The package requires Python 3.9 or newer, plus RDKit, NumPy, and SciPy.
 
+## Example
 
+```python
+import CompDesc
+
+chem = CompDesc.CompDesc("N=C(O)[C@@H](N)CS", "results/")
+chem.prepChem()
+chem.computeAll2D()
+chem.writeMatrix("2D")
+chem.set3DChemical()
+chem.computeAll3D()
+chem.writeMatrix("3D")
+```
+
+`results/2D/<inchikey>.csv` and `results/3D/<inchikey>.csv` each contain two tab-separated lines: the descriptor names, then the values.
+
+## What the files are
+
+| Path | Contents |
+| --- | --- |
+| `SMI/<inchikey>.smi` | Prepared SMILES |
+| `PNG/<inchikey>.png` | 500×500 depiction |
+| `2D/<inchikey>.csv` | 1D/2D descriptors |
+| `3D/<inchikey>.csv` | 3D descriptors |
+| `SDF3D/`, `MOLCLEAN/` | 3D coordinates used for the 3D descriptors |
+
+Pass `update=1` to recompute a descriptor table that is already on disk. Pass `p_salts` as a path to an RDKit salt-definition file to replace the built-in salt list.
+
+PNG drawing uses RDKit. `computePNG(bg="white")` draws on white. Any other `bg` draws a transparent PNG when RDKit's Cairo drawer is available.
+
+## Further reading
+
+- [Method reference](docs/api.md)
+- [Descriptor families](docs/descriptors.md)
+- [Adding a descriptor](docs/maintainer.md)
+- [Changelog](docs/changelog.md)

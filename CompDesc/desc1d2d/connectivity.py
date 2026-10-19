@@ -5,6 +5,25 @@ import numpy
 
 periodicTable = rdchem.GetPeriodicTable()
 
+# Active only while GetConnectivity is running.
+_ctx = None
+
+
+def _cached(fn):
+    def wrapper(mol, *args, **kwargs):
+        if _ctx is None:
+            return fn(mol, *args, **kwargs)
+        key = (wrapper, args, tuple(sorted(kwargs.items())))
+        memo = _ctx["memo"]
+        if key not in memo:
+            memo[key] = fn(mol, *args, **kwargs)
+        return memo[key]
+    wrapper.__name__ = fn.__name__
+    wrapper.__doc__ = fn.__doc__
+    return wrapper
+
+
+@_cached
 def getChinp(mol,NumPath=2):
     """
     #################################################################
@@ -22,6 +41,7 @@ def getChinp(mol,NumPath=2):
     return accum
 
 
+@_cached
 def getChinch(mol, NumCycle=3):
     """
     #################################################################
@@ -39,6 +59,7 @@ def getChinch(mol, NumCycle=3):
                 accum += 1. / numpy.sqrt(cAccum)
     return accum
 
+@_cached
 def getHKDeltas(mol, skipHs=1):
     """
     #################################################################
@@ -81,6 +102,7 @@ def getAtomHKDeltas(atom,skipHs=0):
         res.append(0.0)
     return res
 
+@_cached
 def getChivnp(mol, NumPath=1):
     """#################################################################
     Calculation of valence molecular connectivity chi index for path order 1
@@ -96,6 +118,7 @@ def getChivnp(mol, NumPath=1):
             accum += 1. / numpy.sqrt(cAccum)
     return accum
 
+@_cached
 def getChivnch(mol, NumCyc=3):
     """
     #################################################################
@@ -114,9 +137,11 @@ def getChivnch(mol, NumCyc=3):
     return accum
 ################################################################
 
+@_cached
 def getChi0(mol):
     return Descriptors.Chi0(mol)
 
+@_cached
 def getChi1(mol):
     return Descriptors.Chi1(mol)
 
@@ -162,6 +187,7 @@ def getChi10(mol):
     return getChinp(mol,NumPath=10)
 
 
+@_cached
 def getChi3c(mol):
     accum=0.0
     deltas=[x.GetDegree() for x in mol.GetAtoms()]
@@ -176,6 +202,7 @@ def getChi3c(mol):
             accum=accum+1./numpy.sqrt(deltas1.prod())
     return accum
 
+@_cached
 def getChi4c(mol):
     accum=0.0
     patt=Chem.MolFromSmarts('*~*(~*)(~*)~*')
@@ -190,6 +217,7 @@ def getChi4c(mol):
     return accum
     
 
+@_cached
 def getChi4pc(mol):
     accum=0.0
     patt=Chem.MolFromSmarts('*~*(~*)~*~*')
@@ -215,6 +243,7 @@ def getChi5ch(mol):
 def getChi6ch(mol):
     return getChinch(mol,NumCycle=6)
 
+@_cached
 def getChiv0(mol):
     deltas=getHKDeltas(mol,skipHs=0)
     while 0 in deltas:
@@ -274,6 +303,7 @@ def getdchi3(mol):
 def getdchi4(mol):
     return abs(getChiv4(mol)-getChi4(mol))
 
+@_cached
 def getChiv3c(mol):
     accum=0.0
     patt=Chem.MolFromSmarts('*~*(~*)~*')
@@ -289,6 +319,7 @@ def getChiv3c(mol):
                 accum = accum + 1./den
     return accum
 
+@_cached
 def getChiv4c(mol):
     accum=0.0
     patt=Chem.MolFromSmarts('*~*(~*)(~*)~*')
@@ -305,6 +336,7 @@ def getChiv4c(mol):
                 accum = accum+1./den
     return accum
 
+@_cached
 def getChiv4pc(mol):
     """
     #################################################################
@@ -445,7 +477,12 @@ def GetConnectivity(mol):
     Get the dictionary of connectivity descriptors for given moelcule mol
     #################################################################
     """
-    dresult={}
-    for DesLabel in _connectivity.keys():
-        dresult[DesLabel]=round(_connectivity[DesLabel](mol),3)
-    return dresult
+    global _ctx
+    _ctx = {"memo": {}}
+    try:
+        dresult={}
+        for DesLabel in _connectivity.keys():
+            dresult[DesLabel]=round(_connectivity[DesLabel](mol),3)
+        return dresult
+    finally:
+        _ctx = None

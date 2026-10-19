@@ -135,13 +135,19 @@ def GetAbsoluteAtomicProperty(element='C',propertyname='m'):
 
 
 
+_relative_property_cache = {}
+
+
 def GetRelativeAtomicProperty(element='C',propertyname='m'):
     """
     Get the absolute property value with propertyname for the given atom.
     """
-    
-    CpropertyDic = float(GetAbsoluteAtomicProperty('C', propertyname))
-    PropertyDic = float(GetAbsoluteAtomicProperty(element, propertyname))
-    
-    return PropertyDic/CpropertyDic
+    key = (element, propertyname)
+    cached = _relative_property_cache.get(key)
+    if cached is None:
+        CpropertyDic = float(GetAbsoluteAtomicProperty('C', propertyname))
+        PropertyDic = float(GetAbsoluteAtomicProperty(element, propertyname))
+        cached = PropertyDic/CpropertyDic
+        _relative_property_cache[key] = cached
+    return cached
 

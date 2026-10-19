@@ -1,10 +1,13 @@
 from rdkit.Chem import rdMolDescriptors
 import math
 
-def getAUTOCORR(mol3D):
+def getAUTOCORR(mol3D, lmorse=None):
     dout = {}
-    try: lautocorr3D = rdMolDescriptors.CalcMORSE(mol3D)
-    except: lautocorr3D = []
+    if lmorse is None:
+        try: lautocorr3D = rdMolDescriptors.CalcMORSE(mol3D)
+        except: lautocorr3D = []
+    else:
+        lautocorr3D = lmorse
 
     if lautocorr3D != []:
         for i in range(1, len(lautocorr3D) + 1):
@@ -27,5 +30,5 @@ for desc in ldesc:
     _autocorr3D[desc] = getAUTOCORR
 
 
-def GetAUTOCORR3D(mol3D):
-    return getAUTOCORR(mol3D)
+def GetAUTOCORR3D(mol3D, lmorse=None):
+    return getAUTOCORR(mol3D, lmorse)

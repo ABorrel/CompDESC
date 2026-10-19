@@ -3,3 +3,6 @@
 **/CompDesc.egg-info/**
 **/build/**
 **/dist/**
+token.txt
+.pytest_cache/
+.venv/
