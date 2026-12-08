@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.1
+
+- Basak information content is computed once per path order. SIC and CIC are derived from that value.
+- CPSA counts the same sphere points in NumPy.
+- The geometry descriptors that share a distance matrix build that matrix once.
+- Descriptor names and values are unchanged.
+- `CompDesc.functionToolbox.runOPERAFromStruct` is restored for callers that still import it. The other OPERA, PADEL, and CDK entry points stay removed.
+
 ## 2.0.0
 
 - Package metadata lives in `pyproject.toml`. `setup.py` is gone.

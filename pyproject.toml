@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "CompDesc"
-version = "2.0.0"
+version = "2.0.1"
 description = "Compute 1D, 2D, and 3D molecular descriptors from a SMILES string"
 readme = "README.md"
 requires-python = ">=3.9"

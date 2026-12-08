@@ -1,6 +1,6 @@
 # CompDesc
 
-CompDesc computes 1D, 2D, and 3D molecular descriptors from a SMILES string. Version 2.0.0 is one installable package. Descriptor names, prepared SMILES, and the descriptor tables are unchanged from 1.x.
+CompDesc computes 1D, 2D, and 3D molecular descriptors from a SMILES string. Version 2.0.1 is one installable package. Descriptor names, prepared SMILES, and the descriptor tables are unchanged from 1.x.
 
 ## Install
 
